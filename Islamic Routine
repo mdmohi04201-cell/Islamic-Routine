@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://android.com"
+    package="com.islamic.dailyroutine">
+
+    <!-- নামাজের সময় ও অ্যালার্মের পারমিশন -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- নামাজের সময় অটো-সাইলেন্ট (DND) করার পারমিশন -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
+    <!-- পড়ার সময় ফোন/অ্যাপ লক রাখার পারমিশন -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+
+    <application
+        android:allowBackup="true"
+        android:label="ইসলামিক রুটিন ও স্টাডি"
+        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- অটো-সাইলেন্ট ব্রডকাস্ট রিসিভার -->
+        <receiver android:name=".PrayerSilentReceiver" android:exported="false" />
+
+    </application>
+</manifest>
