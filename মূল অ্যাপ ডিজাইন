@@ -1,0 +1,234 @@
+package com.islamic.dailyroutine
+
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+val EmeraldGreen = Color(0xFF0F5132)
+val SoftGold = Color(0xFFD4AF37)
+val OffWhite = Color(0xFFF8F9FA)
+val DarkMidnight = Color(0xFF0D1117)
+val DarkCard = Color(0xFF1E262C)
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            IslamicRoutineApp()
+        }
+    }
+}
+
+data class TaskItem(val id: Int, val title: String, val time: String, var isDone: Boolean = false)
+data class QazaItem(val id: Int, val prayerName: String, val date: String, var isCompleted: Boolean = false)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun IslamicRoutineApp() {
+    var isDarkMode by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var isFocusLocked by remember { mutableStateOf(false) }
+    var focusSecondsLeft by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(isFocusLocked, focusSecondsLeft) {
+        if (isFocusLocked && focusSecondsLeft > 0) {
+            delay(1000L)
+            focusSecondsLeft -= 1
+        } else if (focusSecondsLeft == 0) {
+            isFocusLocked = false
+        }
+    }
+
+    BackHandler(enabled = isFocusLocked) { }
+
+    val bgColor = if (isDarkMode) DarkMidnight else OffWhite
+    val cardColor = if (isDarkMode) DarkCard else Color.White
+    val textColor = if (isDarkMode) Color(0xFFE6EDF3) else Color(0xFF1E293B)
+
+    if (isFocusLocked) {
+        FocusLockScreen(
+            secondsLeft = focusSecondsLeft,
+            onEmergencyUnlock = { isFocusLocked = false }
+        )
+        return
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("ইসলামিক ডেইলি রুটিন", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("২৩ জমাদিউস সানি, ১৪৪৮ হিজরি", fontSize = 12.sp, color = SoftGold)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = EmeraldGreen),
+                actions = {
+                    IconButton(onClick = { isDarkMode = !isDarkMode }) {
+                        Icon(
+                            imageVector = if (isDarkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = "Theme",
+                            tint = Color.White
+                        )
+                    }
+                }
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = cardColor) {
+                val navItems = listOf("রুটিন", "নামাজ ও কাজা", "দোয়া ও বার", "স্টাডি লক", "রিভিউ")
+                val navIcons = listOf(Icons.Default.CheckCircle, Icons.Default.Notifications, Icons.Default.MenuBook, Icons.Default.Lock, Icons.Default.BarChart)
+                navItems.forEachIndexed { index, label ->
+                    NavigationBarItem(
+                        selected = selectedTab == index,
+                        onClick = { selectedTab = index },
+                        icon = { Icon(navIcons[index], contentDescription = label) },
+                        label = { Text(label, fontSize = 11.sp) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgColor)
+                .padding(padding)
+                .padding(16.dp)
+        ) {
+            when (selectedTab) {
+                0 -> HomeRoutineTab(cardColor, textColor)
+                1 -> PrayerAndQazaTab(cardColor, textColor)
+                2 -> DuaAndDayTab(cardColor, textColor)
+                3 -> StudyFocusTab(cardColor, textColor) { minutes ->
+                    focusSecondsLeft = minutes * 60
+                    isFocusLocked = true
+                }
+                4 -> ReviewAndMuhasabahTab(cardColor, textColor)
+            }
+        }
+    }
+}
+
+@Composable
+fun HomeRoutineTab(cardColor: Color, textColor: Color) {
+    val tasks = remember {
+        mutableStateListOf(
+            TaskItem(1, "ফজরের নামাজ ও সকালের জিকির", "ভোর ৫:১৫"),
+            TaskItem(2, "কুরআন তিলাওয়াত ও পড়াশোনা", "সকাল ৬:০০"),
+            TaskItem(3, "যোহরের নামাজ ও সুন্নাহ আমল", "দুপুর ১:১৫"),
+            TaskItem(4, "আসরের নামাজ ও সন্ধ্যার জিকির", "বিকাল ৪:৩০"),
+            TaskItem(5, "মাগরিবের নামাজ ও সূরা ওয়াকিয়াহ", "সন্ধ্যা ৫:৪৫"),
+            TaskItem(6, "এশার নামাজ ও রাতের রিভিশন", "রাত ৮:০০")
+        )
+    }
+    var dailyNote by remember { mutableStateOf("") }
+    var newTaskTitle by remember { mutableStateOf("") }
+
+    val completedCount = tasks.count { it.isDone }
+    val progress = if (tasks.isNotEmpty()) completedCount.toFloat() / tasks.size else 0f
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = EmeraldGreen), modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text("আজকের আমলের অগ্রগতি: ${(progress * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LinearProgressIndicator(progress = { progress }, color = SoftGold, modifier = Modifier.fillMaxWidth().height(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("হাদিস: 'জ্ঞান অর্জন করা প্রত্যেক মুসলিমের ওপর ফরজ।' (ইবনে মাজাহ)", color = Color(0xFFE2E8F0), fontSize = 12.sp)
+                }
+            }
+        }
+
+        items(tasks) { task ->
+            Card(colors = CardDefaults.cardColors(containerColor = cardColor), modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = task.isDone,
+                        onCheckedChange = { checked ->
+                            val idx = tasks.indexOf(task)
+                            tasks[idx] = task.copy(isDone = checked)
+                        }
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(task.title, color = textColor, fontWeight = FontWeight.SemiBold)
+                        Text(task.time, color = Color.Gray, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        item {
+            OutlinedTextField(
+                value = newTaskTitle,
+                onValueChange = { newTaskTitle = it },
+                label = { Text("নতুন কাজ যোগ করুন") },
+                modifier = Modifier.fillMaxWidth(),
+                trailingIcon = {
+                    IconButton(onClick = {
+                        if (newTaskTitle.isNotBlank()) {
+                            tasks.add(TaskItem(tasks.size + 1, newTaskTitle, "কাস্টম সময়"))
+                            newTaskTitle = ""
+                        }
+                    }) { Icon(Icons.Default.Add, contentDescription = "Add") }
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = dailyNote,
+                onValueChange = { dailyNote = it },
+                label = { Text("সারাদিন কী কাজ করলেন নোট লিখুন...") },
+                modifier = Modifier.fillMaxWidth().height(90.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun PrayerAndQazaTab(cardColor: Color, textColor: Color) {
+    val context = LocalContext.current
+    var autoSilent by remember { mutableStateOf(false) }
+    val prayers = listOf("ফজর (৫:১৫)", "যোহর (১:১৫)", "আসর (৪:৩০)", "মাগরিব (৫:৪৫)", "এশা (৮:০০)")
+    val qazaList = remember { mutableStateListOf(QazaItem(1, "আসর নামাজ", "গতকাল")) }
+
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = cardColor), modifier = Modifier.fillMaxWidth()) {
+                Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("নামাজের সময় অটো-সাইলেন্ট", color = textColor, fontWeight = FontWeight.Bold)
+                        Text("ওয়াক্ত শুরু হলে সাইলেন্ট হবে ও ২৫ মিনিট পর অন হবে", color = Color.Gray, fontSize = 12.sp)
+                    }
+                    Switch(checked = autoSilent, onCheckedChange = {
+                        autoSilent = it
+                        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                        if (it && !nm.isNotificationPolicyAccessGranted) {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+                        }
+                    })
